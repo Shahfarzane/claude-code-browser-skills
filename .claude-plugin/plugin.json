@@ -1,0 +1,22 @@
+{
+  "name": "browser-automation",
+  "version": "1.0.0",
+  "description": "Browser automation skill for Claude Code. Control Chrome with natural language - navigate websites, fill forms, extract data, take screenshots, and monitor network requests.",
+  "author": {
+    "name": "Shahfarzane",
+    "url": "https://github.com/Shahfarzane"
+  },
+  "homepage": "https://github.com/Shahfarzane/claude-code-browser-skill",
+  "repository": "https://github.com/Shahfarzane/claude-code-browser-skill",
+  "license": "MIT",
+  "keywords": [
+    "browser",
+    "automation",
+    "web-scraping",
+    "stagehand",
+    "screenshots",
+    "devtools",
+    "chrome",
+    "playwright"
+  ]
+}
