@@ -1,0 +1,18 @@
+{
+  "name": "browser-skill-marketplace",
+  "owner": {
+    "name": "Shahfarzane",
+    "url": "https://github.com/Shahfarzane"
+  },
+  "metadata": {
+    "description": "Browser automation skill for Claude Code",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "browser-automation",
+      "source": "./",
+      "description": "Control Chrome with natural language - navigate websites, fill forms, extract data, take screenshots, and debug with DevTools."
+    }
+  ]
+}
