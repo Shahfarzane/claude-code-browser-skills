@@ -332,10 +332,7 @@ async function takeScreenshotWithCDP(
 // File to persist browser endpoint for reconnection across CLI invocations
 const BROWSER_ENDPOINT_FILE = join(PLUGIN_ROOT, ".browser-endpoint");
 
-// Track if we're in reconnected mode (Playwright only, no Stagehand AI features)
-let isReconnectedMode = false;
-
-// Try to reconnect to existing browser, returns null if not possible
+// Try to reconnect to existing browser with full Stagehand AI features
 async function tryReconnectToBrowser(): Promise<BrowserState | null> {
 	if (!existsSync(BROWSER_ENDPOINT_FILE)) {
 		return null;
@@ -344,7 +341,30 @@ async function tryReconnectToBrowser(): Promise<BrowserState | null> {
 	try {
 		const endpointUrl = readFileSync(BROWSER_ENDPOINT_FILE, "utf8").trim();
 
-		// Try to connect via Playwright CDP
+		// Initialize Stagehand with CDP URL to connect to existing browser
+		// This enables full AI features (act, extract, observe) on reconnection
+		stagehandInstance = new Stagehand({
+			env: "LOCAL",
+			verbose: 0,
+			model: "anthropic/claude-haiku-4-5-20251001",
+			localBrowserLaunchOptions: {
+				cdpUrl: endpointUrl,
+			},
+		});
+
+		await stagehandInstance.init();
+
+		// Get Stagehand's context
+		const stagehandContext = stagehandInstance.context;
+
+		// Get or create Stagehand page for AI operations
+		const stagehandPages = stagehandContext.pages();
+		stagehandPage =
+			stagehandPages.length > 0
+				? stagehandPages[0]
+				: await stagehandContext.newPage();
+
+		// Connect Playwright to the same browser for CDP access
 		playwrightBrowser = await chromium.connectOverCDP(endpointUrl);
 
 		const pwContext = playwrightBrowser.contexts()[0];
@@ -362,21 +382,23 @@ async function tryReconnectToBrowser(): Promise<BrowserState | null> {
 		cdpClient = await pwContext.newCDPSession(playwrightPage);
 		await setupCDPMonitoring(cdpClient);
 
-		// Mark as reconnected mode - Stagehand AI features won't work
-		isReconnectedMode = true;
-
-		// Return with null stagehand - AI features won't be available
 		return {
-			stagehand: null as unknown as Stagehand, // Placeholder - AI commands will check isReconnectedMode
-			stagehandPage: playwrightPage as unknown as ReturnType<Stagehand["context"]["pages"]>[0],
+			stagehand: stagehandInstance,
+			stagehandPage: stagehandPage,
 			playwrightPage: playwrightPage,
 			cdpClient: cdpClient,
 		};
 	} catch {
-		// Browser is gone, clean up endpoint file
+		// Browser is gone or connection failed, clean up endpoint file
 		try {
 			unlinkSync(BROWSER_ENDPOINT_FILE);
 		} catch { /* ignore */ }
+		// Reset state
+		stagehandInstance = null;
+		stagehandPage = null;
+		playwrightPage = null;
+		playwrightBrowser = null;
+		cdpClient = null;
 		return null;
 	}
 }
@@ -546,13 +568,6 @@ async function navigate(url: string) {
 async function act(action: string) {
 	try {
 		const { stagehand, stagehandPage: shPage, playwrightPage: pwPage, cdpClient } = await initBrowser();
-		// Check if in reconnected mode (no Stagehand AI features)
-		if (isReconnectedMode) {
-			return {
-				success: false,
-				error: "AI features unavailable in reconnected session. Run 'browser close' first, then try again.",
-			};
-		}
 		// Check if page is loaded (use playwrightPage for URL check)
 		if (pwPage.url() === "about:blank") {
 			return {
@@ -580,14 +595,6 @@ async function act(action: string) {
 async function extract(instruction: string, schema?: Record<string, string>) {
 	try {
 		const { stagehand, stagehandPage: shPage, playwrightPage: pwPage, cdpClient } = await initBrowser();
-
-		// Check if in reconnected mode (no Stagehand AI features)
-		if (isReconnectedMode) {
-			return {
-				success: false,
-				error: "AI features unavailable in reconnected session. Run 'browser close' first, then try again.",
-			};
-		}
 
 		// Check if page is loaded (use playwrightPage for URL check)
 		if (pwPage.url() === "about:blank") {
@@ -665,13 +672,6 @@ async function extract(instruction: string, schema?: Record<string, string>) {
 async function observe(query: string) {
 	try {
 		const { stagehand, stagehandPage: shPage, playwrightPage: pwPage, cdpClient } = await initBrowser();
-		// Check if in reconnected mode (no Stagehand AI features)
-		if (isReconnectedMode) {
-			return {
-				success: false,
-				error: "AI features unavailable in reconnected session. Run 'browser close' first, then try again.",
-			};
-		}
 		// Check if page is loaded (use playwrightPage for URL check)
 		if (pwPage.url() === "about:blank") {
 			return {
